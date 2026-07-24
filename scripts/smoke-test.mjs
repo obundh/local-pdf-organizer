@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   PDFDocument,
   PDFName,
@@ -69,4 +70,9 @@ assert.equal(safeOutputName("CON<>:\"/\\|?*"), "CON_________");
 assert.equal(safeOutputName("CON"), "_CON");
 assert.equal(safeOutputName("..."), "정리된_문서");
 
-console.log("PDF merge/reorder and active-content stripping tests passed");
+const previewSource = await readFile(new URL("../src/pdf-tool.js", import.meta.url), "utf8");
+assert.match(previewSource, /new Worker\(workerBlobUrl, \{ name: "local-pdf-renderer" \}\)/);
+assert.doesNotMatch(previewSource, /new Worker\(workerBlobUrl,\s*\{[^}]*type:\s*["']module["']/);
+assert.match(previewSource, /PDF_OPEN_TIMEOUT/);
+
+console.log("PDF merge/reorder and file:// worker regression tests passed");

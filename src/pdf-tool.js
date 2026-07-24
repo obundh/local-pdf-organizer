@@ -2,13 +2,15 @@ import {
   AnnotationMode,
   PDFWorker,
   getDocument,
-} from "pdfjs-dist/build/pdf.mjs";
+} from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerSource from "worker-source:pdfjs";
 import processorWorkerSource from "worker-source:processor";
 import samplePdfData from "sample-pdfs:data";
 import { safeOutputName } from "./safe-output-name.js";
 
 let sharedPdfWorker = null;
+let sharedPdfWorkerPort = null;
+let sharedPdfWorkerFailure = null;
 let workerBlobUrl = null;
 let processorWorker = null;
 let processorBlobUrl = null;
@@ -16,11 +18,32 @@ let processorRequestId = 0;
 const processorRequests = new Map();
 const pendingPreviewTasks = new Set();
 
+function resetPdfWorker() {
+  try { sharedPdfWorker?.destroy(); } catch { /* worker may already be unavailable */ }
+  try { sharedPdfWorkerPort?.terminate(); } catch { /* worker may already be unavailable */ }
+  sharedPdfWorker = null;
+  sharedPdfWorkerPort = null;
+  sharedPdfWorkerFailure = null;
+  if (workerBlobUrl) URL.revokeObjectURL(workerBlobUrl);
+  workerBlobUrl = null;
+}
+
 function getSharedPdfWorker() {
   if (sharedPdfWorker) return sharedPdfWorker;
   workerBlobUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
-  const workerPort = new Worker(workerBlobUrl, { type: "module", name: "local-pdf-renderer" });
-  sharedPdfWorker = new PDFWorker({ port: workerPort });
+  try {
+    sharedPdfWorkerPort = new Worker(workerBlobUrl, { name: "local-pdf-renderer" });
+  } catch {
+    resetPdfWorker();
+    throw new Error("PDF_WORKER_FAILED");
+  }
+  sharedPdfWorkerFailure = new Promise((_, reject) => {
+    const rejectWorker = () => reject(new Error("PDF_WORKER_FAILED"));
+    sharedPdfWorkerPort.addEventListener("error", rejectWorker, { once: true });
+    sharedPdfWorkerPort.addEventListener("messageerror", rejectWorker, { once: true });
+  });
+  sharedPdfWorkerFailure.catch(() => {});
+  sharedPdfWorker = new PDFWorker({ port: sharedPdfWorkerPort });
   return sharedPdfWorker;
 }
 
@@ -603,9 +626,11 @@ function selectPage(pageId, force = false) {
 
 async function loadPreviewDocument(bytes, onProgress) {
   let passwordRequired = false;
+  const pdfWorker = getSharedPdfWorker();
+  const workerFailure = sharedPdfWorkerFailure;
   const task = getDocument({
     data: bytes,
-    worker: getSharedPdfWorker(),
+    worker: pdfWorker,
     enableXfa: false,
     stopAtErrors: true,
     maxImageSize: LIMITS.maxPdfImagePixels,
@@ -621,14 +646,28 @@ async function loadPreviewDocument(bytes, onProgress) {
   };
   task.onPassword = () => {
     passwordRequired = true;
-    task.destroy();
+    task.destroy().catch(() => {});
   };
+  let timeoutId;
+  const openTimeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error("PDF_OPEN_TIMEOUT")), 20_000);
+  });
   try {
-    return await task.promise;
+    return await Promise.race([task.promise, workerFailure, openTimeout]);
   } catch (error) {
     if (passwordRequired) throw new Error("PASSWORD_REQUIRED");
+    const code = String(error?.message || error).toUpperCase();
+    const workerFailed = code.includes("PDF_WORKER_FAILED");
+    const openTimedOut = code.includes("PDF_OPEN_TIMEOUT");
+    if (workerFailed || openTimedOut) {
+      task.destroy().catch(() => {});
+    }
+    if (workerFailed || (openTimedOut && documents.size === 0)) {
+      resetPdfWorker();
+    }
     throw error;
   } finally {
+    clearTimeout(timeoutId);
     pendingPreviewTasks.delete(task);
   }
 }
@@ -689,14 +728,14 @@ async function addFiles(candidates, expectedGeneration) {
         if (expectedGeneration !== operationGeneration) break;
         if (!hasPdfSignature(bytes)) throw new Error("NOT_PDF");
 
-        updateProcessing("PDF 여는 중…", `${file.name} · 비밀번호 보호 여부와 페이지 위치표를 확인하는 중…`, fileBase + fileSpan * .46, fileStep);
+        updateProcessing("PDF 여는 중…", `${file.name} · 페이지 수와 순서를 읽는 중…`, fileBase + fileSpan * .46, fileStep);
         const structureStartedAt = performance.now();
         let structureProgress = 0;
         const structureTimer = setInterval(() => {
           const elapsedSeconds = Math.max(1, Math.floor((performance.now() - structureStartedAt) / 1000));
           updateProcessing(
-            "페이지 위치표 확인 중…",
-            `${file.name} · ${elapsedSeconds}초 경과 · 서버 전송 없이 브라우저에서 분석 중…`,
+            "페이지 정보 읽는 중…",
+            `${file.name} · ${elapsedSeconds}초 경과 · 페이지 수와 순서를 불러오는 중…`,
             fileBase + fileSpan * (.48 + structureProgress * .4),
             fileStep,
           );
@@ -705,7 +744,7 @@ async function addFiles(candidates, expectedGeneration) {
           preview = await loadPreviewDocument(bytes, (progress) => {
             structureProgress = progress;
             updateProcessing(
-              "페이지 위치표 확인 중…",
+              "페이지 정보 읽는 중…",
               `${file.name} · 페이지 순서와 개수를 읽는 중…`,
               fileBase + fileSpan * (.48 + progress * .4),
               fileStep,
@@ -743,9 +782,9 @@ async function addFiles(candidates, expectedGeneration) {
         try { await destroyPreviewDocument(preview); } catch { /* incomplete document */ }
         if (expectedGeneration !== operationGeneration) break;
         const code = String(error?.message || error).toUpperCase();
-        if (code.includes("PASSWORD") || code.includes("ENCRYPT")) {
-          errors.push(`${file.name}: 비밀번호가 필요한 PDF는 열지 않습니다. 암호화·해제 기능은 없습니다.`);
-        }
+        if (code.includes("PASSWORD") || code.includes("ENCRYPT")) errors.push(`${file.name}: 암호가 필요한 PDF는 지원하지 않습니다.`);
+        else if (code.includes("PDF_WORKER_FAILED")) errors.push(`${file.name}: 이 브라우저에서 PDF 작업을 시작하지 못했습니다.`);
+        else if (code.includes("PDF_OPEN_TIMEOUT")) errors.push(`${file.name}: 20초 동안 페이지 정보를 읽지 못해 중단했습니다.`);
         else if (code.includes("TOO_LARGE")) errors.push(`${file.name}: 파일당 100MB 제한을 초과했습니다.`);
         else if (code.includes("TOO_MANY_PAGES")) errors.push(`${file.name}: 전체 1,000페이지 제한을 초과합니다.`);
         else if (code.includes("EMPTY")) errors.push(`${file.name}: 빈 파일입니다.`);
@@ -800,7 +839,7 @@ function createSampleFile(sampleKey) {
 async function exportPdf() {
   if (!pages.length) return;
   downloadButton.disabled = true;
-  showStatus("활성 콘텐츠를 제거하고 새 PDF를 만드는 중…");
+  showStatus("현재 순서대로 새 PDF를 만드는 중…");
   clearButton.disabled = true;
   [addButton, compactAddButton, addTileButton].forEach((button) => { button.disabled = true; });
   try {
@@ -815,7 +854,7 @@ async function exportPdf() {
       if (!hasPdfSignature(bytes)) throw new Error("SOURCE_NOT_PDF");
       sources.push({ fileId, bytes });
     }
-    showStatus("활성 콘텐츠를 제거하고 새 PDF를 만드는 중…");
+    showStatus("현재 순서대로 새 PDF를 만드는 중…");
     const pageOrder = pages.map(({ fileId, pageIndex }) => ({ fileId, pageIndex }));
     const bytes = await processPdfExport(sources, pageOrder);
     const blob = new Blob([bytes], { type: "application/pdf" });
@@ -828,7 +867,7 @@ async function exportPdf() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showStatus("완료되었습니다. 스크립트·폼·첨부파일을 제외한 새 PDF를 저장했습니다.");
+    showStatus("완료되었습니다. 현재 페이지 순서대로 새 PDF를 저장했습니다.");
   } catch {
     showStatus("PDF를 만드는 중 문제가 발생했습니다. 파일 크기나 손상 여부를 확인해 주세요.", true);
   } finally {
@@ -913,8 +952,7 @@ window.addEventListener("resize", () => {
   }, 180);
 });
 window.addEventListener("beforeunload", () => {
-  sharedPdfWorker?.destroy();
-  if (workerBlobUrl) URL.revokeObjectURL(workerBlobUrl);
+  resetPdfWorker();
   resetProcessorWorker();
 });
 
