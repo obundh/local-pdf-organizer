@@ -54,7 +54,7 @@ await build({
       esbuild.onLoad({ filter: /.*/, namespace: "worker-source" }, async (args) => {
         const source = args.path === "processor-worker"
           ? processorWorkerSource
-          : await readFile("node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs", "utf8");
+          : await readFile("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8");
         return { contents: `export default ${JSON.stringify(source)};`, loader: "js" };
       });
       esbuild.onLoad({ filter: /.*/, namespace: "sample-data" }, () => ({

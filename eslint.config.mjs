@@ -13,6 +13,9 @@ const eslintConfig = defineConfig([
     "build/**",
     "offline/pdf-tool.js",
     "public/pdf-tool.js",
+    "PDF-정리함-offline/**",
+    ".playwright-cli/**",
+    "output/playwright/**",
     "next-env.d.ts",
   ]),
 ]);

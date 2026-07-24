@@ -112,7 +112,7 @@ export default function Home() {
         <div className="capabilityIntro">
           <p className="sectionLabel">AVAILABLE NOW</p>
           <h2 id="capabilityTitle">가능한 작업</h2>
-          <p>첫 페이지가 준비되면 바로 편집할 수 있습니다. 나머지 미리보기는 화면에 보이는 순서대로 뒤에서 생성됩니다.</p>
+          <p>페이지 목록이 준비되면 바로 편집할 수 있습니다. 큰 미리보기와 나머지 썸네일은 필요한 순서대로 뒤에서 생성됩니다.</p>
         </div>
         <div className="capabilityItems">
           <article><span>01</span><strong>실제 페이지 확인</strong><small>큰 화면과 왼쪽 미리보기</small></article>
