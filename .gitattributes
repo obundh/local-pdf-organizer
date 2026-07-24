@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+*.pdf binary
+*.png binary
+*.zip binary
+
+offline/pdf-tool.js binary linguist-generated=true
+public/pdf-tool.js binary linguist-generated=true
