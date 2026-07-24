@@ -28,6 +28,23 @@ const processorBuild = await build({
   write: false,
 });
 const processorWorkerSource = processorBuild.outputFiles[0].text;
+const pdfJsWorkerBuild = await build({
+  entryPoints: ["node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"],
+  bundle: true,
+  minify: true,
+  format: "iife",
+  platform: "browser",
+  target: ["es2020"],
+  write: false,
+});
+const pdfJsWorkerSource = pdfJsWorkerBuild.outputFiles[0].text;
+if (
+  pdfJsWorkerSource.includes("import.meta")
+  || /\bexport\s*[{*]/.test(pdfJsWorkerSource)
+  || !pdfJsWorkerSource.includes("WorkerMessageHandler")
+) {
+  throw new Error("PDF.js worker must be a self-contained classic worker");
+}
 
 await build({
   entryPoints: ["src/pdf-tool.js"],
@@ -51,10 +68,10 @@ await build({
         path: "sample-pdfs",
         namespace: "sample-data",
       }));
-      esbuild.onLoad({ filter: /.*/, namespace: "worker-source" }, async (args) => {
+      esbuild.onLoad({ filter: /.*/, namespace: "worker-source" }, (args) => {
         const source = args.path === "processor-worker"
           ? processorWorkerSource
-          : await readFile("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8");
+          : pdfJsWorkerSource;
         return { contents: `export default ${JSON.stringify(source)};`, loader: "js" };
       });
       esbuild.onLoad({ filter: /.*/, namespace: "sample-data" }, () => ({

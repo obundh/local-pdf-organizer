@@ -63,20 +63,20 @@
         <section class="previewPane" aria-label="선택한 PDF 페이지 미리보기">
           <div class="previewHeader">
             <div class="selectedMeta"><strong id="selectedFileName">페이지를 선택하세요</strong><span id="selectedPageLabel">미리보기</span></div>
-            <div class="safeRenderBadge"><span aria-hidden="true">✓</span> 캔버스 전용</div>
+            <div class="safeRenderBadge"><span aria-hidden="true">✓</span> 페이지 미리보기</div>
           </div>
           <div class="previewStage" id="previewStage">
             <div class="previewLoading" id="previewLoading">페이지를 렌더링하는 중…</div>
             <canvas id="mainPreview" aria-label="선택한 PDF 페이지"></canvas>
           </div>
-          <p class="previewNotice">PDF의 스크립트·폼·첨부파일은 실행하지 않으며, 저장본에서는 제거합니다.</p>
+          <p class="previewNotice">폼·주석·첨부파일은 편집 대상이 아니며 새 PDF에 보존되지 않습니다.</p>
         </section>
       </div>
 
       <div class="exportBar">
         <div class="outputName"><label for="outputName">저장 파일명</label><div><input id="outputName" value="정리된_문서" maxlength="120"><span>.pdf</span></div></div>
-        <div class="exportSummary"><span id="fileSummary">파일 0개</span><span class="summaryDot">·</span><span>활성 콘텐츠 제거</span></div>
-        <button class="downloadButton" id="downloadButton" type="button">활성 콘텐츠 제거 후 저장</button>
+        <div class="exportSummary"><span id="fileSummary">파일 0개</span><span class="summaryDot">·</span><span>현재 순서대로 새 문서 생성</span></div>
+        <button class="downloadButton" id="downloadButton" type="button">PDF 저장</button>
       </div>
     </div>
     <div class="status" id="status" role="status" aria-live="polite" hidden></div>
@@ -89,7 +89,7 @@
       <article><span>02</span><strong>순서 변경</strong><small>미리보기를 위아래로 끌기</small></article>
       <article><span>03</span><strong>PDF 추가</strong><small>＋ 버튼으로 여러 파일 합치기</small></article>
       <article><span>04</span><strong>페이지 삭제</strong><small>휴지통 또는 마우스 우클릭</small></article>
-      <article><span>05</span><strong>새 PDF 저장</strong><small>활성 콘텐츠를 제외하고 저장</small></article>
+      <article><span>05</span><strong>새 PDF 저장</strong><small>현재 페이지 순서대로 저장</small></article>
     </div>
   </section>
 
@@ -107,10 +107,10 @@
 
   <p class="legalNote">본인이 소유하거나 수정 권한을 받은 문서만 처리하세요. 이 도구의 MIT 라이선스는 입력 PDF의 이용·수정 권리를 부여하지 않으며, 암호나 DRM을 우회하지 않습니다.</p>
 
-  <section class="assurances" aria-label="개인정보 및 보안 안내">
-    <article><span class="assuranceNumber">01</span><h3>네트워크 전송 차단</h3><p>문서는 브라우저 메모리에서만 처리되고 서버나 분석 서비스로 전송되지 않습니다.</p></article>
-    <article><span class="assuranceNumber">02</span><h3>수동적 이미지 렌더링</h3><p>미리보기는 페이지만 캔버스로 그리며 PDF 내부 스크립트와 링크를 실행하지 않습니다.</p></article>
-    <article><span class="assuranceNumber">03</span><h3>활성 콘텐츠 최소화</h3><p>원본은 수정하지 않고 스크립트, 폼, 주석, 첨부파일을 제외한 새 PDF를 만듭니다.</p></article>
+  <section class="assurances" aria-label="로컬 처리 안내">
+    <article><span class="assuranceNumber">01</span><h3>로컬에서 열기</h3><p>문서는 서버로 보내지 않고 현재 브라우저 메모리에서 바로 엽니다.</p></article>
+    <article><span class="assuranceNumber">02</span><h3>필요한 미리보기부터</h3><p>페이지 목록을 먼저 열고 화면에 보이는 미리보기를 우선 생성합니다.</p></article>
+    <article><span class="assuranceNumber">03</span><h3>새 PDF로 저장</h3><p>원본 파일은 바꾸지 않고 현재 페이지 순서대로 새 PDF를 만듭니다.</p></article>
   </section>
 
   <footer><span>PDF 정리함</span><span>PDF.js (Apache-2.0) · pdf-lib (MIT)</span></footer>
