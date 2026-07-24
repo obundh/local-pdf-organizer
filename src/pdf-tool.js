@@ -2,7 +2,7 @@ import {
   AnnotationMode,
   PDFWorker,
   getDocument,
-} from "pdfjs-dist/legacy/build/pdf.mjs";
+} from "pdfjs-dist/build/pdf.mjs";
 import workerSource from "worker-source:pdfjs";
 import processorWorkerSource from "worker-source:processor";
 import samplePdfData from "sample-pdfs:data";
@@ -22,6 +22,14 @@ function getSharedPdfWorker() {
   const workerPort = new Worker(workerBlobUrl, { type: "module", name: "local-pdf-renderer" });
   sharedPdfWorker = new PDFWorker({ port: workerPort });
   return sharedPdfWorker;
+}
+
+function warmPdfWorker() {
+  try {
+    getSharedPdfWorker().promise.catch(() => {});
+  } catch {
+    // Loading will surface the error if the worker cannot start.
+  }
 }
 
 function resetProcessorWorker(reason = new Error("PROCESSOR_RESTARTED")) {
@@ -58,8 +66,10 @@ function getProcessorWorker() {
 function processPdfExport(sources, pageOrder) {
   const id = ++processorRequestId;
   const transferableSources = sources.map(({ fileId, bytes }) => {
-    const copy = bytes.slice();
-    return { fileId, buffer: copy.buffer };
+    const buffer = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+      ? bytes.buffer
+      : bytes.slice().buffer;
+    return { fileId, buffer };
   });
   const transfers = transferableSources.map((source) => source.buffer);
   return new Promise((resolve, reject) => {
@@ -143,6 +153,7 @@ let thumbnailWorkers = 0;
 const pendingFileReaders = new Set();
 const thumbnailTargets = new WeakMap();
 let visibleThumbnailJobs = 0;
+let thumbnailQueuePaused = false;
 const thumbnailObserver = typeof IntersectionObserver === "function"
   ? new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -161,6 +172,7 @@ function showStatus(message, error = false) {
 }
 
 function showProcessing() {
+  warmPdfWorker();
   lastProcessingProgress = 0;
   processingOverlay.hidden = false;
   document.body.style.overflow = "hidden";
@@ -194,7 +206,7 @@ function formatBytes(bytes) {
 
 function currentTotalBytes() {
   let total = 0;
-  documents.forEach((item) => { total += item.bytes.byteLength; });
+  documents.forEach((item) => { total += item.size; });
   return total;
 }
 
@@ -258,6 +270,7 @@ function enqueueThumbnail(item) {
 }
 
 function runThumbnailQueue() {
+  if (thumbnailQueuePaused) return;
   while (thumbnailWorkers < 2 && thumbnailQueue.length) {
     const task = thumbnailQueue.shift();
     if (task.generation !== resourceGeneration || !documents.has(task.item.fileId)) {
@@ -482,7 +495,7 @@ async function cleanupUnusedDocuments() {
     if (!activeIds.has(fileId)) {
       releaseThumbnailForFile(fileId);
       documents.delete(fileId);
-      try { await source.preview.destroy(); } catch { /* already released */ }
+      try { await destroyPreviewDocument(source.preview); } catch { /* already released */ }
     }
   }
 }
@@ -591,7 +604,7 @@ function selectPage(pageId, force = false) {
 async function loadPreviewDocument(bytes, onProgress) {
   let passwordRequired = false;
   const task = getDocument({
-    data: bytes.slice(),
+    data: bytes,
     worker: getSharedPdfWorker(),
     enableXfa: false,
     stopAtErrors: true,
@@ -620,6 +633,15 @@ async function loadPreviewDocument(bytes, onProgress) {
   }
 }
 
+async function destroyPreviewDocument(preview) {
+  const loadingTask = preview?.loadingTask;
+  if (typeof loadingTask?.destroy === "function") {
+    await loadingTask.destroy();
+    return;
+  }
+  await preview?.cleanup?.();
+}
+
 async function addFiles(candidates, expectedGeneration) {
   if (expectedGeneration !== operationGeneration) return;
   const pdfFiles = candidates.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
@@ -640,6 +662,7 @@ async function addFiles(candidates, expectedGeneration) {
 
   showStatus("");
   showProcessing();
+  thumbnailQueuePaused = true;
   let addedFiles = 0;
   let firstAddedId = null;
   const addedPageIds = [];
@@ -666,12 +689,33 @@ async function addFiles(candidates, expectedGeneration) {
         if (expectedGeneration !== operationGeneration) break;
         if (!hasPdfSignature(bytes)) throw new Error("NOT_PDF");
 
-        updateProcessing("PDF 구조 확인 중…", `${file.name} · 암호화 및 문서 구조를 확인하는 중…`, fileBase + fileSpan * .46, fileStep);
-        preview = await loadPreviewDocument(bytes, (progress) => {
-          updateProcessing("PDF 구조 분석 중…", `${file.name} · 페이지 정보를 읽는 중…`, fileBase + fileSpan * (.48 + progress * .4), fileStep);
-        });
+        updateProcessing("PDF 여는 중…", `${file.name} · 비밀번호 보호 여부와 페이지 위치표를 확인하는 중…`, fileBase + fileSpan * .46, fileStep);
+        const structureStartedAt = performance.now();
+        let structureProgress = 0;
+        const structureTimer = setInterval(() => {
+          const elapsedSeconds = Math.max(1, Math.floor((performance.now() - structureStartedAt) / 1000));
+          updateProcessing(
+            "페이지 위치표 확인 중…",
+            `${file.name} · ${elapsedSeconds}초 경과 · 서버 전송 없이 브라우저에서 분석 중…`,
+            fileBase + fileSpan * (.48 + structureProgress * .4),
+            fileStep,
+          );
+        }, 1000);
+        try {
+          preview = await loadPreviewDocument(bytes, (progress) => {
+            structureProgress = progress;
+            updateProcessing(
+              "페이지 위치표 확인 중…",
+              `${file.name} · 페이지 순서와 개수를 읽는 중…`,
+              fileBase + fileSpan * (.48 + progress * .4),
+              fileStep,
+            );
+          });
+        } finally {
+          clearInterval(structureTimer);
+        }
         if (expectedGeneration !== operationGeneration) {
-          await preview.destroy();
+          await destroyPreviewDocument(preview);
           preview = null;
           break;
         }
@@ -681,7 +725,12 @@ async function addFiles(candidates, expectedGeneration) {
         if (pages.length + numPages > LIMITS.maxPages) throw new Error("TOO_MANY_PAGES");
         const fileId = crypto.randomUUID();
         const displayName = file.name.slice(0, 255);
-        documents.set(fileId, { bytes, preview, name: displayName });
+        documents.set(fileId, {
+          file,
+          size: file.size,
+          preview,
+          name: displayName,
+        });
         for (let pageIndex = 0; pageIndex < numPages; pageIndex += 1) {
           const id = crypto.randomUUID();
           if (!firstAddedId) firstAddedId = id;
@@ -691,10 +740,12 @@ async function addFiles(candidates, expectedGeneration) {
         addedFiles += 1;
         updateProcessing("파일 분석 완료", `${file.name} · ${numPages.toLocaleString()}페이지`, fileBase + fileSpan, fileStep);
       } catch (error) {
-        try { await preview?.destroy(); } catch { /* incomplete document */ }
+        try { await destroyPreviewDocument(preview); } catch { /* incomplete document */ }
         if (expectedGeneration !== operationGeneration) break;
         const code = String(error?.message || error).toUpperCase();
-        if (code.includes("PASSWORD") || code.includes("ENCRYPT")) errors.push(`${file.name}: 암호화된 PDF는 지원하지 않습니다.`);
+        if (code.includes("PASSWORD") || code.includes("ENCRYPT")) {
+          errors.push(`${file.name}: 비밀번호가 필요한 PDF는 열지 않습니다. 암호화·해제 기능은 없습니다.`);
+        }
         else if (code.includes("TOO_LARGE")) errors.push(`${file.name}: 파일당 100MB 제한을 초과했습니다.`);
         else if (code.includes("TOO_MANY_PAGES")) errors.push(`${file.name}: 전체 1,000페이지 제한을 초과합니다.`);
         else if (code.includes("EMPTY")) errors.push(`${file.name}: 빈 파일입니다.`);
@@ -706,8 +757,10 @@ async function addFiles(candidates, expectedGeneration) {
     if (expectedGeneration !== operationGeneration) return;
     renderPageList();
     if (firstAddedId) {
-      updateProcessing("큰 미리보기 만드는 중…", "첫 페이지를 선명하게 렌더링하고 있습니다.", 89, "미리보기 준비");
-      await selectPage(firstAddedId, true);
+      updateProcessing("편집 화면 여는 중…", "페이지 목록이 준비되었습니다. 큰 미리보기는 뒤에서 생성합니다.", 100, "편집 가능");
+      const firstPreview = selectPage(firstAddedId, true);
+      hideProcessing();
+      await firstPreview;
       updateProcessing("준비 완료", `${addedFiles}개 파일 · ${addedPageIds.length.toLocaleString()}페이지`, 100, "완료");
     } else {
       updateProcessing("처리 완료", "불러올 수 있는 PDF가 없습니다.", 100, "완료");
@@ -716,6 +769,8 @@ async function addFiles(candidates, expectedGeneration) {
     if (errors.length) showStatus(errors.slice(0, 3).join(" · "), true);
     else if (addedFiles) showStatus(`${addedFiles}개 파일을 불러왔습니다. 실제 페이지 미리보기를 확인하세요.`);
   } finally {
+    thumbnailQueuePaused = false;
+    runThumbnailQueue();
     fileInput.value = "";
     hideProcessing();
   }
@@ -750,10 +805,17 @@ async function exportPdf() {
   [addButton, compactAddButton, addTileButton].forEach((button) => { button.disabled = true; });
   try {
     const usedFileIds = new Set(pages.map((item) => item.fileId));
-    const sources = [...usedFileIds].map((fileId) => ({
-      fileId,
-      bytes: documents.get(fileId).bytes,
-    }));
+    const sources = [];
+    let sourceIndex = 0;
+    for (const fileId of usedFileIds) {
+      const source = documents.get(fileId);
+      sourceIndex += 1;
+      showStatus(`저장을 위해 원본 PDF를 다시 읽는 중… ${sourceIndex}/${usedFileIds.size}`);
+      const bytes = new Uint8Array(await source.file.arrayBuffer());
+      if (!hasPdfSignature(bytes)) throw new Error("SOURCE_NOT_PDF");
+      sources.push({ fileId, bytes });
+    }
+    showStatus("활성 콘텐츠를 제거하고 새 PDF를 만드는 중…");
     const pageOrder = pages.map(({ fileId, pageIndex }) => ({ fileId, pageIndex }));
     const bytes = await processPdfExport(sources, pageOrder);
     const blob = new Blob([bytes], { type: "application/pdf" });
@@ -797,7 +859,7 @@ async function clearAll() {
   visibleThumbnailJobs = 0;
   while (thumbnailQueue.length) thumbnailQueue.shift().resolve(null);
   thumbnailPending.clear();
-  const releases = [...documents.values()].map((source) => source.preview.destroy().catch(() => {}));
+  const releases = [...documents.values()].map((source) => destroyPreviewDocument(source.preview).catch(() => {}));
   documents = new Map();
   pages = [];
   selectedId = null;
@@ -855,5 +917,11 @@ window.addEventListener("beforeunload", () => {
   if (workerBlobUrl) URL.revokeObjectURL(workerBlobUrl);
   resetProcessorWorker();
 });
+
+if (typeof requestIdleCallback === "function") {
+  requestIdleCallback(warmPdfWorker, { timeout: 800 });
+} else {
+  setTimeout(warmPdfWorker, 120);
+}
 
 renderPageList();
