@@ -43,5 +43,6 @@ next-env.d.ts
 /.playwright-cli/
 /output/playwright/
 /PDF-정리함-offline/
+/PDF-organizer-offline-v*.zip
 dev.stdout.log
 dev.stderr.log

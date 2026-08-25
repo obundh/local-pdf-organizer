@@ -15,11 +15,11 @@
 <h2>다운로드는 아래 버튼으로 시작하세요</h2>
 
 <p>
-  <a href="https://github.com/obundh/local-pdf-organizer/releases/download/v0.1.2/PDF-organizer-offline-v0.1.2.zip"><img alt="최신 ZIP 바로 다운로드" src="https://img.shields.io/badge/%EC%B5%9C%EC%8B%A0_ZIP-%EB%B0%94%EB%A1%9C_%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-c8f04c?style=for-the-badge&amp;logo=github&amp;logoColor=c8f04c&amp;labelColor=172118"></a>
+  <a href="https://github.com/obundh/local-pdf-organizer/releases/download/v0.1.3/PDF-organizer-offline-v0.1.3.zip"><img alt="최신 ZIP 바로 다운로드" src="https://img.shields.io/badge/%EC%B5%9C%EC%8B%A0_ZIP-%EB%B0%94%EB%A1%9C_%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-c8f04c?style=for-the-badge&amp;logo=github&amp;logoColor=c8f04c&amp;labelColor=172118"></a>
 </p>
 
 <p>
-  <strong><a href="https://github.com/obundh/local-pdf-organizer/releases/download/v0.1.2/PDF-organizer-offline-v0.1.2.zip">최신 ZIP 다운로드</a></strong> ·
+  <strong><a href="https://github.com/obundh/local-pdf-organizer/releases/download/v0.1.3/PDF-organizer-offline-v0.1.3.zip">최신 ZIP 다운로드</a></strong> ·
   <strong><a href="#처음-사용하는-분은-여기부터">처음부터 따라 하는 설명</a></strong> ·
   <strong><a href="docs/사용설명서.md">자세한 사용설명서</a></strong>
 </p>
@@ -36,7 +36,7 @@
 
 위의 초록색 **최신 ZIP — 바로 다운로드** 버튼을 누릅니다. 다운로드가 시작되면 브라우저의 `다운로드` 폴더에 ZIP 파일이 저장됩니다.
 
-버튼이 작동하지 않으면 [v0.1.2 다운로드 페이지](https://github.com/obundh/local-pdf-organizer/releases/tag/v0.1.2)를 열고, 화면 아래 `Assets`에서 초록색으로 표시한 **PDF-organizer-offline-v0.1.2.zip**을 누르세요.
+버튼이 작동하지 않으면 [v0.1.3 다운로드 페이지](https://github.com/obundh/local-pdf-organizer/releases/tag/v0.1.3)를 열고, 화면 아래 `Assets`에서 초록색으로 표시한 **PDF-organizer-offline-v0.1.3.zip**을 누르세요.
 
 ![GitHub 릴리스 화면에서 ZIP 받는 위치](docs/assets/github-release-download.png)
 
@@ -44,7 +44,7 @@
 
 ### 2. 압축 풀기
 
-다운로드한 `PDF-organizer-offline-v0.1.2.zip`을 찾습니다.
+다운로드한 `PDF-organizer-offline-v0.1.3.zip`을 찾습니다.
 
 - **Windows:** ZIP을 마우스 오른쪽 버튼으로 누르고 `압축 풀기` 또는 `모두 압축 풀기`를 선택합니다.
 - **macOS:** ZIP을 더블클릭합니다.
@@ -52,7 +52,7 @@
 압축을 풀면 다음처럼 `offline` 폴더가 보입니다. 맨 위 폴더 이름은 압축을 푸는 프로그램에 따라 조금 다를 수 있습니다.
 
 ```text
-PDF-organizer-offline-v0.1.2
+PDF-organizer-offline-v0.1.3
 └─ offline
    ├─ index.html       ← 이 파일을 엽니다
    ├─ pdf-tool.js

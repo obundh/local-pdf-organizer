@@ -74,5 +74,11 @@ const previewSource = await readFile(new URL("../src/pdf-tool.js", import.meta.u
 assert.match(previewSource, /new Worker\(workerBlobUrl, \{ name: "local-pdf-renderer" \}\)/);
 assert.doesNotMatch(previewSource, /new Worker\(workerBlobUrl,\s*\{[^}]*type:\s*["']module["']/);
 assert.match(previewSource, /PDF_OPEN_TIMEOUT/);
+assert.match(previewSource, /enableXfa:\s*false/);
+assert.equal(
+  [...previewSource.matchAll(/annotationMode:\s*AnnotationMode\.DISABLE/g)].length,
+  2,
+);
+assert.doesNotMatch(previewSource, /PDFScriptingManager|AnnotationLayer/);
 
 console.log("PDF merge/reorder and file:// worker regression tests passed");

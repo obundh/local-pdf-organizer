@@ -2,7 +2,7 @@
 
 The offline PDF processing bundle includes:
 
-- PDF.js (`pdfjs-dist`) 6.1.200 — Apache License 2.0
+- PDF.js (`pdfjs-dist`) 6.2.108 — Apache License 2.0
 - pdf-lib 1.17.1 — MIT License — Copyright (c) 2019 Andrew Dillon
 - @pdf-lib/standard-fonts 1.0.0 — MIT License
 - @pdf-lib/upng 1.0.1 — MIT License

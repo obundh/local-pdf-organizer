@@ -1,0 +1,11 @@
+image: node:22.13.0-bookworm-slim
+
+stages:
+  - verify
+
+verify:
+  stage: verify
+  script:
+    - npm ci
+    - npm run verify
+    - test -z "$(git status --porcelain)"
