@@ -8,4 +8,5 @@ verify:
   script:
     - npm ci
     - npm run verify
+    - git status --short
     - test -z "$(git status --porcelain)"

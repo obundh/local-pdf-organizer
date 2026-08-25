@@ -5,7 +5,8 @@ import { zipSync } from "fflate";
 const root = path.resolve("offline");
 const packageJson = JSON.parse(await readFile("package.json", "utf8"));
 const entries = {};
-const fixedTimestamp = new Date("1980-01-01T00:00:00.000Z");
+// ZIP stores local calendar fields, so use local midnight on every platform.
+const fixedTimestamp = new Date(1980, 0, 1, 0, 0, 0);
 
 async function collectFiles(directory) {
   const children = await readdir(directory, { withFileTypes: true });
