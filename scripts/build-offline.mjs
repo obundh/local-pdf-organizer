@@ -1,5 +1,9 @@
 import { build } from "esbuild";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+
+const pdfLibRequire = createRequire(import.meta.resolve("pdf-lib"));
 
 function normalizeText(value) {
   return value.replace(/\r\n?/g, "\n");
@@ -113,7 +117,7 @@ await mkdir("offline/third-party-licenses", { recursive: true });
 await copyText("node_modules/pdf-lib/LICENSE.md", "offline/third-party-licenses/pdf-lib-MIT.txt");
 await copyText("node_modules/@pdf-lib/standard-fonts/LICENSE.md", "offline/third-party-licenses/standard-fonts-MIT.txt");
 await copyText("node_modules/@pdf-lib/upng/LICENSE", "offline/third-party-licenses/upng-MIT.txt");
-await copyText("node_modules/pdf-lib/node_modules/pako/LICENSE", "offline/third-party-licenses/pako-1.0.11-license.txt");
+await copyText(join(dirname(pdfLibRequire.resolve("pako")), "LICENSE"), "offline/third-party-licenses/pako-1.0.11-license.txt");
 await copyText("third-party/pako-zlib-NOTICE.txt", "offline/third-party-licenses/pako-zlib-NOTICE.txt");
-await copyText("node_modules/pdf-lib/node_modules/tslib/LICENSE.txt", "offline/third-party-licenses/tslib-1.14.1-0BSD.txt");
+await copyText(join(dirname(pdfLibRequire.resolve("tslib")), "LICENSE.txt"), "offline/third-party-licenses/tslib-1.14.1-0BSD.txt");
 await copyText("node_modules/pdfjs-dist/LICENSE", "offline/third-party-licenses/pdfjs-Apache-2.0.txt");

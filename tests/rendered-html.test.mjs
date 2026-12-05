@@ -1,25 +1,46 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
-import test from "node:test";
+import { access, readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import test, { after, before } from "node:test";
+import { fileURLToPath } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+
+let miniflare;
+
+before(async () => {
+  const serverRoot = fileURLToPath(new URL("../dist/server/", import.meta.url));
+  const files = await readdir(serverRoot, { recursive: true });
+  const modules = [
+    "index.js",
+    ...files.filter((file) => file !== "index.js" && /\.(m?js|wasm)$/.test(file)),
+  ].map((file) => ({
+    path: path.join(serverRoot, file),
+    type: file.endsWith(".wasm") ? "CompiledWasm" : "ESModule",
+  }));
+
+  miniflare = new Miniflare(convertV4MiniflareOptions({
+    modules,
+    modulesRoot: serverRoot,
+    compatibilityDate: "2026-12-01",
+    compatibilityFlags: ["nodejs_compat"],
+    assets: {
+      directory: fileURLToPath(new URL("../dist/client/", import.meta.url)),
+      binding: "ASSETS",
+    },
+    outboundService: () => {
+      throw new Error("Rendered HTML tests must not make external requests");
+    },
+  }));
+});
+
+after(async () => {
+  await miniflare?.dispose();
+});
 
 async function render() {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
-
-  return worker.fetch(
-    new Request("http://localhost/", { headers: { accept: "text/html" } }),
-    {
-      ASSETS: {
-        fetch: async () => new Response("Not found", { status: 404 }),
-      },
-    },
-    {
-      waitUntil() {},
-      passThroughOnException() {},
-    },
-  );
+  const worker = await miniflare.getWorker();
+  return worker.fetch("http://localhost/", { headers: { accept: "text/html" } });
 }
 
 test("server-renders the PDF organizer shell with local-only headers", async () => {

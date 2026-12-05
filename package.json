@@ -13,35 +13,39 @@
     "start": "vinext start",
     "test": "npm run build && node scripts/smoke-test.mjs && node --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
-    "verify": "npm run lint && npm test && npm audit --omit=dev --audit-level=high"
+    "verify": "npm run lint && npm test && npm audit --audit-level=high"
   },
   "dependencies": {
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.2.108"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.47.0",
+    "@cloudflare/vite-plugin": "1.72.1",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
-    "@vitejs/plugin-rsc": "0.5.26",
+    "@vitejs/plugin-rsc": "0.5.37",
     "esbuild": "0.27.0",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "16.4.5",
     "fflate": "0.8.3",
-    "next": "16.2.11",
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
-    "react-server-dom-webpack": "19.2.6",
+    "miniflare": "5.20261201.0-beta",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
     "typescript": "5.9.3",
-    "vinext": "0.0.50",
-    "vite": "8.1.5",
-    "wrangler": "4.114.0"
+    "vinext": "1.4.7",
+    "vite": "8.1.6",
+    "wrangler": "4.171.0"
   },
   "overrides": {
-    "postcss": "8.5.22",
-    "sharp": "0.35.3"
+    "postcss": "8.5.23",
+    "sharp": "0.35.5",
+    "satori": {
+      "fflate": "0.7.5"
+    }
   },
   "type": "module"
 }
